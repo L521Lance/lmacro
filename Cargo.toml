@@ -1,8 +1,8 @@
 [package]
 name = "lmacro"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
-description = "THIS IS A TEST"#"This is a silly little macro crate"
+description = "This is a silly little macro crate"
 
 readme = "README.md"
 license = "MIT"
