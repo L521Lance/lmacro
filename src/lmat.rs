@@ -1,0 +1,209 @@
+mod detail {
+    use syn::{ LitStr, parse::{ Parse, ParseStream } };
+
+    pub struct LMat {
+        fformat: String,
+        args: Vec<proc_macro2::TokenStream>,
+    }
+    impl Parse for LMat {
+        fn parse(input: ParseStream) -> syn::Result<Self> {
+            let lit_str: LitStr = input.parse()?;
+            let lit: String = lit_str.value();
+            let escape = if input.peek(syn::Token![,]) {
+                input.parse::<syn::Token![,]>()?;
+                (input.parse::<LitStr>()?).value()
+            } else {
+                String::from("$")
+            };
+            if escape.is_empty() {
+                return Err(syn::Error::new(input.span(), "Escape str cannot be empty"));
+            }
+            #[derive(Debug)]
+            enum Token<'a> {
+                Escape,
+                String(&'a str),
+                Rb(&'a str),
+                Sb(&'a str),
+                Cb(&'a str),            
+            }
+            enum State {
+                String(usize),
+                Rb(usize),
+                Sb(usize),
+                Cb(usize),  
+            }
+            let escape_bytes = escape.len();
+            fn lex<'a, 'b>(lit: &'a str, escape: &'b str, escape_bytes: usize) -> Vec<Token<'a>> {
+                let mut tokens: Vec<Token> = vec![];
+                let mut byte_i: usize = 0;
+                let mut depth: usize = 0;
+                let mut state: State = State::String(0);
+                let mut view: &str = &lit;
+                while !view.is_empty() {
+                    let ch = view.chars().next().unwrap();
+                    let mut advance: usize = ch.len_utf8();
+                    macro_rules! the_match {
+                        (@underlying [$(($bn:ident, $bs:expr, $be:expr)),+]) => {match state {
+                            State::String(s) => {
+                                if view.starts_with(&escape) {
+                                    advance = escape_bytes;
+                                    if s != byte_i {tokens.push(Token::String(&lit[s..byte_i]))};
+                                    tokens.push(Token::Escape);
+                                    state = State::String(byte_i+advance);
+                                } $(else if ch == $bs {
+                                    if s != byte_i {tokens.push(Token::String(&lit[s..byte_i]))};
+                                    state = State::$bn(byte_i+1);
+                                })+
+                            },
+                            $(State::$bn(s) => {
+                                match ch {
+                                    $be if depth == 0 => {
+                                        tokens.push(Token::$bn(&lit[s..byte_i]));
+                                        state = State::String(byte_i + 1);
+                                    },
+                                    $be => depth-=1,
+                                    $bs => depth+=1,
+                                    _ => {}
+                                }
+                            })+
+                        }};
+                        () => {
+                            the_match!(@underlying [(Rb, '(', ')'), (Sb, '[', ']'), (Cb, '{', '}')]);
+                        }
+                    }
+                    the_match!();
+                    byte_i += advance;
+                    view = &view[advance..];
+                }
+                match state {
+                    State::String(s) => {
+                        tokens.push(Token::String(&lit[s..]));
+                    },
+                    State::Rb(s) |
+                    State::Sb(s) |
+                    State::Cb(s) => {
+                        tokens.push(Token::String(&lit[s-1..]));
+                    }
+                }
+                return tokens;
+            }
+            macro_rules! starts_with_matches {
+                ($view:expr, [$($needle:pat),+]) => {('ret:{
+                    let mut viter = $view.into_iter();
+                    $(let next = viter.next();
+                      if next.is_none() || !(matches!(next.unwrap(), $needle)) {
+                          break 'ret false
+                      })+
+                    true
+                })}
+            }
+            let tokens = lex(&lit, &escape, escape_bytes);
+            let mut string: String = String::new();
+            let mut fformat: String = String::new();
+            let mut args: Vec<_> = vec![];
+            let mut advance: usize;
+            let mut view: &[Token] = &tokens;
+            while !view.is_empty() {
+                advance = 1;
+                match view[0] {
+                    Token::Escape => {
+                        if starts_with_matches!(view, [Token::Escape, Token::Escape]) {
+                            advance = 2;
+                            string.push_str(&escape);
+                        } else if starts_with_matches!(view, [Token::Escape, Token::Rb(_)]) {
+                            advance = 2;
+                            fformat.push_str("{}{}");
+                            let Token::Rb(rb) = view[1] else { unreachable!() };
+                            let expr: syn::Expr = syn::parse_str(rb)?;
+                            args.push(quote::quote![#string]); args.push(quote::quote![#expr]);
+                            string.clear();
+                        } else if starts_with_matches!(view, [Token::Escape, Token::Cb(_), Token::Rb(_)]) {
+                            advance = 3;
+                            fformat.push_str("{}");
+                            fformat.push('{');
+                            let Token::Cb(cb) = view[1] else { unreachable!() };
+                            fformat.push_str(cb);
+                            fformat.push('}');
+                            let Token::Rb(rb) = view[2] else { unreachable!() };
+                            let expr: syn::Expr = syn::parse_str(rb)?;
+                            args.push(quote::quote![#string]); args.push(quote::quote![#expr]);
+                            string.clear();
+                        } else {
+                            string.push_str(&escape);
+                        }
+                    },
+                    Token::String(s) => string.push_str(s),
+                    Token::Rb(s) => {string.push('('); string.push_str(s); string.push(')');},
+                    Token::Sb(s) => {string.push('['); string.push_str(s); string.push(']');},
+                    Token::Cb(s) => {string.push('{'); string.push_str(s); string.push('}');},
+                }
+                view = &view[advance..];
+            }
+            if !string.is_empty() {
+                fformat.push_str("{}");
+                args.push(quote::quote![#string]);
+            }
+            Ok(Self {
+                fformat,
+                args
+            })
+        }
+    }
+impl LMat {
+    pub fn to_tokens(&self, formatter: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+        let fformat = &self.fformat;
+        let args = &self.args;
+        return quote::quote!{ #formatter ( #fformat, #(#args),* ) };
+    }
+}
+}
+
+/// lmat!(format_literal, escape_literal="$")
+/// 
+/// Expression example
+/// ```
+/// assert_eq!(lmat!("$(1+1)"), "2");
+/// ```
+/// Format example
+/// ```
+/// assert_eq!(lmat!("0x${:X}(256)"), "0xFF");
+/// ```
+/// Escaping escape
+/// ```
+/// assert_eq!(lmat!("'$$'"), "'$'");
+/// ```
+/// And thats it you now know how to use lmat
+#[proc_macro]
+pub fn lmat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![format!]).into()
+}
+/// uses lmat! for print!
+#[proc_macro]
+pub fn lprint(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![print!]).into()
+}
+/// uses lmat! for println!
+#[proc_macro]
+pub fn lprintln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![println!]).into()
+}
+/// uses lmat! for eprint!
+#[proc_macro]
+pub fn leprint(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![eprint!]).into()
+}
+/// uses lmat! for eprintln!
+#[proc_macro]
+pub fn leprintln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![eprintln!]).into()
+}
