@@ -172,6 +172,10 @@ impl LMat {
 /// ```
 /// assert_eq!(lmat!("'$$'"), "'$'");
 /// ```
+/// Custom escape
+/// ```
+/// assert_eq!(lmat!("ESC(1+1)", "ESC"), "2");
+/// ```
 /// And thats it you now know how to use lmat
 #[proc_macro]
 pub fn lmat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
