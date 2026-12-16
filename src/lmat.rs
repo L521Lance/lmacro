@@ -1,17 +1,18 @@
 mod detail {
-    use syn::{ LitStr, parse::{ Parse, ParseStream } };
-
+    use quote::ToTokens;
+    use syn::{ Token, parse::{ Parse, ParseStream, discouraged::Speculative } };
+    use proc_macro2::TokenStream as TokenStream2;
     pub struct LMat {
         fformat: String,
-        args: Vec<proc_macro2::TokenStream>,
+        args: Vec<TokenStream2>,
     }
     impl Parse for LMat {
         fn parse(input: ParseStream) -> syn::Result<Self> {
-            let lit_str: LitStr = input.parse()?;
+            let lit_str: syn::LitStr = input.parse()?;
             let lit: String = lit_str.value();
-            let escape = if input.peek(syn::Token![,]) {
-                input.parse::<syn::Token![,]>()?;
-                (input.parse::<LitStr>()?).value()
+            let escape = if input.peek(Token![,]) {
+                input.parse::<Token![,]>()?;
+                (input.parse::<syn::LitStr>()?).value()
             } else {
                 String::from("$")
             };
@@ -149,14 +150,51 @@ mod detail {
             })
         }
     }
-impl LMat {
-    pub fn to_tokens(&self, formatter: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
-        let fformat = &self.fformat;
-        let args = &self.args;
-        return quote::quote!{ #formatter ( #fformat, #(#args),* ) };
+    impl LMat {
+        pub fn to_tokens(&self, formatter: TokenStream2) -> TokenStream2 {
+            let fformat = &self.fformat;
+            let args = &self.args;
+            return quote::quote!{ #formatter ( #fformat, #(#args),* ) };
+        }
+    }
+    pub struct LConcat {
+        formats: Vec<String>,
+        escape: String,
+    }
+    impl Parse for LConcat {
+        fn parse(input: ParseStream) -> syn::Result<Self> {
+            let mut formats = vec![];
+            loop {
+                if let Ok(l) = input.parse::<syn::LitStr>() {formats.push(l.value())}
+                if input.peek(Token![,]) {
+                    input.parse::<Token![,]>()?;
+                } else {
+                    break;
+                }
+            }
+            let mut escape = String::from("$");
+            if input.peek(Token![$]) {
+                input.parse::<Token![$]>()?;
+                escape = input.parse::<syn::LitStr>()?.value();
+            }
+            return Ok(Self {
+                formats,
+                escape: escape
+            });
+        }
+    }
+    impl ToTokens for LConcat {
+        fn to_tokens(&self, tokens: &mut TokenStream2) {
+            let formats = &self.formats;
+            let escape = &self.escape;
+            let format_str = "{}".repeat(formats.len());
+            tokens.extend(quote::quote! {
+                format!(#format_str, #(::lmacro::lmat!(#formats, #escape)),*)
+            })
+        }
     }
 }
-}
+use detail::*;
 
 /// lmat!(format_literal, escape_literal="$")
 /// 
@@ -179,35 +217,62 @@ impl LMat {
 /// And thats it you now know how to use lmat
 #[proc_macro]
 pub fn lmat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![format!]).into()
 }
 /// uses lmat! for print!
 #[proc_macro]
 pub fn lprint(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![print!]).into()
 }
 /// uses lmat! for println!
 #[proc_macro]
 pub fn lprintln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![println!]).into()
 }
 /// uses lmat! for eprint!
 #[proc_macro]
 pub fn leprint(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![eprint!]).into()
 }
 /// uses lmat! for eprintln!
 #[proc_macro]
 pub fn leprintln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![eprintln!]).into()
+}
+/// uses lmat! for write!
+#[proc_macro]
+pub fn lwrite(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![write!]).into()
+}
+/// uses lmat! for writeln!
+#[proc_macro]
+pub fn lwriteln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    use detail::*;
+    let c = syn::parse_macro_input!(input as LMat);
+    c.to_tokens(quote::quote![writeln!]).into()
+}
+/// Example
+/// ```
+/// assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
+/// ```
+#[proc_macro]
+pub fn lconcat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let c = syn::parse_macro_input!(input as LConcat);
+    quote::quote!{ #c }.into()
+}
+/// Example
+/// ```
+/// assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
+/// ```
+#[proc_macro]
+pub fn lcat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let c = syn::parse_macro_input!(input as LConcat);
+    quote::quote!{ #c }.into()
 }

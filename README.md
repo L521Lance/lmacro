@@ -26,6 +26,16 @@ Custom escape
 ```rust
 assert_eq!(lmat!("ESC(1+1)", "ESC"), "2");
 ```
+##### Macros that use lmat!
+- lprint
+- lprintln
+- leprint
+- leprintln
+- lwrite
+- lwriteln
+- lconcat *lcat*
+    - ```rust
+      assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
 ---
 
 ## License
