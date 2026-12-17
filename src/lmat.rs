@@ -1,6 +1,6 @@
-mod detail {
+mod lmat_detail {
     use quote::ToTokens;
-    use syn::{ Token, parse::{ Parse, ParseStream, discouraged::Speculative } };
+    use syn::{ Token, parse::{ Parse, ParseStream } };
     use proc_macro2::TokenStream as TokenStream2;
     pub struct LMat {
         fformat: String,
@@ -194,7 +194,7 @@ mod detail {
         }
     }
 }
-use detail::*;
+use lmat_detail::*;
 
 /// lmat!(format_literal, escape_literal="$")
 /// 
@@ -247,14 +247,12 @@ pub fn leprintln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 /// uses lmat! for write!
 #[proc_macro]
 pub fn lwrite(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![write!]).into()
 }
 /// uses lmat! for writeln!
 #[proc_macro]
 pub fn lwriteln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    use detail::*;
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![writeln!]).into()
 }
@@ -269,7 +267,7 @@ pub fn lconcat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 /// Example
 /// ```
-/// assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
+/// assert_eq!(lcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
 /// ```
 #[proc_macro]
 pub fn lcat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {

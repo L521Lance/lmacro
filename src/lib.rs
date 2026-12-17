@@ -9,3 +9,4 @@
 //! <br>
 
 include!("./lmat.rs");
+include!("./lstr.rs");
