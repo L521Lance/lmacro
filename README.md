@@ -5,7 +5,7 @@ This is a silly little macro crate
 Add this to your Cargo.toml
 ```toml
 [dependencies]
-lmacro = "0.1.4"
+lmacro = "0.1.5"
 ```
 ---
 ## Macros
@@ -37,6 +37,11 @@ assert_eq!(lmat!("ESC(1+1)", "ESC"), "2");
 - lconcat *lcat*
     - ```rust
       assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
+### Utf32
+Example
+```rust
+assert_eq!(utf32!("AβC"), ['A', 'β', 'C']);
+```
 ---
 
 #### License
