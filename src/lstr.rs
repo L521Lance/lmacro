@@ -1,6 +1,6 @@
 mod lstr_detail {
     use quote::ToTokens;
-    use syn::{ Token, parse::{ Parse, ParseStream } };
+    use syn::{ parse::{ Parse, ParseStream } };
     use proc_macro2::TokenStream as TokenStream2;
     pub struct Utf32 {
         s: String,
@@ -23,7 +23,7 @@ mod lstr_detail {
     }
 }
 use lstr_detail::*;
-/// Example
+/// Examples
 /// ```
 /// assert_eq!(utf32!("AβC"), ['A', 'β', 'C']);
 /// ```

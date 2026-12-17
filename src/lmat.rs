@@ -198,20 +198,18 @@ use lmat_detail::*;
 
 /// lmat!(format_literal, escape_literal="$")
 /// 
-/// Expression example
+/// Examples
 /// ```
+/// // Expression example
 /// assert_eq!(lmat!("$(1+1)"), "2");
-/// ```
-/// Format example
-/// ```
+/// 
+/// // Format example
 /// assert_eq!(lmat!("0x${:X}(256)"), "0xFF");
-/// ```
-/// Escaping escape
-/// ```
+/// 
+/// // Escaping escape
 /// assert_eq!(lmat!("'$$'"), "'$'");
-/// ```
-/// Custom escape
-/// ```
+/// 
+/// // Custom escape
 /// assert_eq!(lmat!("ESC(1+1)", "ESC"), "2");
 /// ```
 /// And thats it you now know how to use lmat
@@ -256,7 +254,7 @@ pub fn lwriteln(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let c = syn::parse_macro_input!(input as LMat);
     c.to_tokens(quote::quote![writeln!]).into()
 }
-/// Example
+/// Examples
 /// ```
 /// assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
 /// ```
@@ -265,7 +263,7 @@ pub fn lconcat(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let c = syn::parse_macro_input!(input as LConcat);
     quote::quote!{ #c }.into()
 }
-/// Example
+/// Examples
 /// ```
 /// assert_eq!(lcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
 /// ```
