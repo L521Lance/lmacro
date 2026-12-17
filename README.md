@@ -5,7 +5,7 @@ This is a silly little macro crate
 Add this to your Cargo.toml
 ```toml
 [dependencies]
-lmacro = "0.1.5"
+lmacro = "0.1.6"
 ```
 ---
 ## Macros
