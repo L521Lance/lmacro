@@ -5,12 +5,12 @@ This is a silly little macro crate
 Add this to your Cargo.toml
 ```toml
 [dependencies]
-lmacro = "0.1.6"
+lmacro = "0.1.7"
 ```
 ---
 ## Macros
 
-### Lmat
+### lmat!
 Examples
 ```rust
 // Expression example
@@ -33,15 +33,42 @@ assert_eq!(lmat!("ESC(1+1)", "ESC"), "2");
 - lwrite
 - lwriteln
 - lconcat *lcat*
-    ```rust
-      assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
-    ```
+  ```rust
+  assert_eq!(lconcat!("ESC(1+1)","ESC(2+1)","ESC(3+1)" $"ESC"), "234");
+  ```
     
 
-### Utf32
+### utf32!
 Example
 ```rust
 assert_eq!(utf32!("AβC"), ['A', 'β', 'C']);
+```
+
+
+### if_elses!
+Example
+```rust
+let x = 1;
+assert_eq!(if_elses!(
+    x == 0 => {
+        "x is 0"
+    },
+    x == 1 => {
+        "x is 1"
+    },
+), "x is 1");
+let y = 10;
+assert_eq!(if_elses!(
+    y == 0 => {
+        "y is 0"
+    },
+    y == 1 => {
+        "y is 1"
+    },
+    else => {
+        "y is something else"
+    },
+), "y is something else");
 ```
 ---
 
